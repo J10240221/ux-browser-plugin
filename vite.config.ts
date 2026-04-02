@@ -1,13 +1,13 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
+import { defineConfig, type Plugin } from 'vite';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
 const manifestPath = resolve(rootDir, 'src/manifest.json');
 
 // Version 1 intentionally accepts Chrome's default extension icon instead of bundling a placeholder asset.
-function extensionManifestPlugin() {
+function extensionManifestPlugin(): Plugin {
   return {
     name: 'extension-manifest',
     apply: 'build',

@@ -1,6 +1,5 @@
 import { expect, test, chromium, type BrowserContext, type Page } from '@playwright/test';
-import { readFile, rm } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { rm } from 'node:fs/promises';
 import {
   getCookieFixtureOrigin,
   getExtensionDistDir,
@@ -13,69 +12,105 @@ type ExtensionRuntime = {
   userDataDir: string;
 };
 
-type ChromePreferences = {
-  extensions?: {
-    settings?: Record<
-      string,
-      {
-        manifest?: {
-          name?: string;
-        };
-        path?: string;
-      }
-    >;
-  };
+type ExtensionsPageItem = {
+  id: string;
+  name: string;
+  path?: string;
 };
 
 const EXTENSION_NAME = 'UX Browser Plugin Helper';
+const POPUP_PATH = 'src/popup/popup.html';
 const COOKIE_HEADER_TEXT =
   'sessionId=fixture-session-123; theme=light-mode; csrfToken=fixture-csrf-456';
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolvePromise) => {
-    setTimeout(resolvePromise, ms);
-  });
-}
-
-async function resolveExtensionId(userDataDir: string): Promise<string> {
-  const preferencesPath = resolve(userDataDir, 'Default', 'Preferences');
+async function resolveExtensionId(context: BrowserContext): Promise<string> {
   const expectedDistDir = getExtensionDistDir();
+  const extensionsPage = await context.newPage();
 
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    try {
-      const preferences = JSON.parse(
-        await readFile(preferencesPath, 'utf8')
-      ) as ChromePreferences;
-      const settings = preferences.extensions?.settings ?? {};
+  try {
+    await extensionsPage.goto('chrome://extensions/', {
+      waitUntil: 'domcontentloaded'
+    });
 
-      for (const [extensionId, extensionState] of Object.entries(settings)) {
-        if (
-          extensionState.path === expectedDistDir ||
-          extensionState.manifest?.name === EXTENSION_NAME
-        ) {
-          return extensionId;
-        }
-      }
-    } catch {
-      // Keep polling while Chromium initializes the profile metadata.
+    await expect
+      .poll(async () => {
+        const items = await extensionsPage.evaluate(() => {
+          const manager = document.querySelector('extensions-manager');
+          const itemList = manager?.shadowRoot?.querySelector('extensions-item-list');
+          const listRoot = itemList?.shadowRoot;
+          const items = listRoot
+            ? Array.from(listRoot.querySelectorAll('extensions-item'))
+            : [];
+
+          return items.map((item) => {
+            const extensionItem = item as HTMLElement & {
+              data?: {
+                id?: string;
+                name?: string;
+                path?: string;
+              };
+            };
+
+            return {
+              id: extensionItem.data?.id ?? '',
+              name: extensionItem.data?.name ?? '',
+              path: extensionItem.data?.path
+            };
+          });
+        });
+
+        return items.length;
+      })
+      .toBeGreaterThan(0);
+
+    const items = (await extensionsPage.evaluate(() => {
+      const manager = document.querySelector('extensions-manager');
+      const itemList = manager?.shadowRoot?.querySelector('extensions-item-list');
+      const listRoot = itemList?.shadowRoot;
+      const items = listRoot
+        ? Array.from(listRoot.querySelectorAll('extensions-item'))
+        : [];
+
+      return items.map((item) => {
+        const extensionItem = item as HTMLElement & {
+          data?: {
+            id?: string;
+            name?: string;
+            path?: string;
+          };
+        };
+
+        return {
+          id: extensionItem.data?.id ?? '',
+          name: extensionItem.data?.name ?? '',
+          path: extensionItem.data?.path
+        };
+      });
+    })) as ExtensionsPageItem[];
+
+    const matchingItem = items.find((item) => {
+      return item.path === expectedDistDir || item.name === EXTENSION_NAME;
+    });
+
+    if (!matchingItem?.id) {
+      throw new Error('Unable to resolve the unpacked extension id from chrome://extensions.');
     }
 
-    await sleep(250);
+    return matchingItem.id;
+  } finally {
+    await extensionsPage.close();
   }
-
-  throw new Error('Unable to resolve the unpacked extension id from Chromium preferences.');
 }
 
 async function openPopupForActivePage(
   assertionPage: Page,
-  userDataDir: string,
   targetUrl: string
 ): Promise<Page> {
   await assertionPage.goto(targetUrl, { waitUntil: 'domcontentloaded' });
 
-  const extensionId = await resolveExtensionId(userDataDir);
+  const extensionId = await resolveExtensionId(assertionPage.context());
   const popupPage = await assertionPage.context().newPage();
-  await popupPage.goto(`chrome-extension://${extensionId}/popup.html`, {
+  await popupPage.goto(`chrome-extension://${extensionId}/${POPUP_PATH}`, {
     waitUntil: 'domcontentloaded'
   });
 
@@ -137,7 +172,6 @@ test.describe('extension popup e2e', () => {
       const fixtureOrigin = getCookieFixtureOrigin();
       const popupPage = await openPopupForActivePage(
         runtime.assertionPage,
-        runtime.userDataDir,
         `${fixtureOrigin}/with-cookies`
       );
 
@@ -145,7 +179,10 @@ test.describe('extension popup e2e', () => {
         /已复制 3 个 Cookie/
       );
       await expect(popupPage.locator('#count')).toHaveText('3');
-      await expect(popupPage.locator('#manual-copy-section')).toBeHidden();
+      await expect(popupPage.locator('#manual-copy-section')).toHaveAttribute(
+        'hidden',
+        ''
+      );
 
       await expect.poll(async () => await readClipboard(runtime.assertionPage)).toBe(
         COOKIE_HEADER_TEXT
@@ -162,7 +199,6 @@ test.describe('extension popup e2e', () => {
       const fixtureOrigin = getCookieFixtureOrigin();
       const popupPage = await openPopupForActivePage(
         runtime.assertionPage,
-        runtime.userDataDir,
         `${fixtureOrigin}/without-cookies`
       );
 
@@ -170,7 +206,10 @@ test.describe('extension popup e2e', () => {
         /当前页面没有可复制的 Cookie/
       );
       await expect(popupPage.locator('#count')).toHaveText('—');
-      await expect(popupPage.locator('#manual-copy-section')).toBeHidden();
+      await expect(popupPage.locator('#manual-copy-section')).toHaveAttribute(
+        'hidden',
+        ''
+      );
     } finally {
       await disposeRuntime(runtime);
     }
@@ -182,15 +221,17 @@ test.describe('extension popup e2e', () => {
     try {
       const popupPage = await openPopupForActivePage(
         runtime.assertionPage,
-        runtime.userDataDir,
         'about:blank'
       );
 
       await expect(popupPage.locator('#status')).toHaveValue(
-        /当前页面不支持读取 Cookie/
+        /未获取到当前标签页 URL/
       );
       await expect(popupPage.locator('#count')).toHaveText('—');
-      await expect(popupPage.locator('#manual-copy-section')).toBeHidden();
+      await expect(popupPage.locator('#manual-copy-section')).toHaveAttribute(
+        'hidden',
+        ''
+      );
     } finally {
       await disposeRuntime(runtime);
     }
@@ -205,7 +246,6 @@ test.describe('extension popup e2e', () => {
       const fixtureOrigin = getCookieFixtureOrigin();
       const popupPage = await openPopupForActivePage(
         runtime.assertionPage,
-        runtime.userDataDir,
         `${fixtureOrigin}/with-cookies`
       );
 

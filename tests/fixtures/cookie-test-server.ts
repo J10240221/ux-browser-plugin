@@ -1,10 +1,11 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { mkdtemp, rm, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import type { BrowserContext, Chromium, Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
+import { chromium as playwrightChromium } from '@playwright/test';
 
 const FIXTURE_COOKIE_PAIRS = [
   ['sessionId', 'fixture-session-123'],
@@ -32,6 +33,7 @@ export type CookieFixtureServer = {
 
 export type PersistentChromiumContextFixture = {
   channel: 'chromium';
+  executablePath?: string;
   headless: false;
   userDataDir: string;
   args: string[];
@@ -79,14 +81,63 @@ export function getClipboardPermissions(): string[] {
   return [...CLIPBOARD_PERMISSIONS];
 }
 
-export function getPersistentChromiumContextFixture(
+async function resolveFallbackChromiumExecutablePath(): Promise<string | undefined> {
+  const browsersCacheDir = resolve(homedir(), 'Library', 'Caches', 'ms-playwright');
+
+  let browserEntries: string[];
+  try {
+    browserEntries = await readdir(browsersCacheDir);
+  } catch {
+    return undefined;
+  }
+
+  const chromiumEntries = browserEntries
+    .map((entryName) => {
+      const match = /^chromium-(\d+)$/.exec(entryName);
+      if (!match) {
+        return null;
+      }
+
+      return {
+        entryName,
+        version: Number(match[1])
+      };
+    })
+    .filter((entry): entry is { entryName: string; version: number } => entry !== null)
+    .sort((left, right) => right.version - left.version);
+
+  for (const entry of chromiumEntries) {
+    const executablePath = resolve(
+      browsersCacheDir,
+      entry.entryName,
+      'chrome-mac-arm64',
+      'Google Chrome for Testing.app',
+      'Contents',
+      'MacOS',
+      'Google Chrome for Testing'
+    );
+
+    try {
+      await stat(executablePath);
+      return executablePath;
+    } catch {
+      // Try the next available cached Chromium version.
+    }
+  }
+
+  return undefined;
+}
+
+export async function getPersistentChromiumContextFixture(
   userDataDir = process.env[E2E_EXTENSION_USER_DATA_DIR_ENV] ??
     resolve(tmpdir(), 'ux-browser-plugin-helper-e2e-missing-user-data-dir')
-): PersistentChromiumContextFixture {
+): Promise<PersistentChromiumContextFixture> {
   const permissions = getClipboardPermissions();
+  const executablePath = await resolveFallbackChromiumExecutablePath();
 
   return {
     channel: 'chromium' as const,
+    executablePath,
     headless: false as const,
     userDataDir,
     args: getExtensionLaunchArgs(),
@@ -95,7 +146,7 @@ export function getPersistentChromiumContextFixture(
 }
 
 export async function launchExtensionContext(
-  chromium: Chromium,
+  chromium: typeof playwrightChromium,
   {
     assertionOrigin = getCookieFixtureOrigin(),
     userDataDir
@@ -105,9 +156,10 @@ export async function launchExtensionContext(
   } = {}
 ): Promise<ExtensionContextFixture> {
   const resolvedUserDataDir = userDataDir ?? await createExtensionUserDataDir();
-  const fixture = getPersistentChromiumContextFixture(resolvedUserDataDir);
+  const fixture = await getPersistentChromiumContextFixture(resolvedUserDataDir);
   const context = await chromium.launchPersistentContext(fixture.userDataDir, {
     channel: fixture.channel,
+    executablePath: fixture.executablePath,
     headless: fixture.headless,
     args: fixture.args
   });

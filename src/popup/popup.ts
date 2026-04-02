@@ -5,26 +5,31 @@ import copyCurrentTabCookies, {
 import { COPY_ERROR_CODES, type CopyErrorCode } from '../core/errors';
 import './popup.css';
 
-const statusArea = document.getElementById('status');
-const countArea = document.getElementById('count');
-const manualCopySection = document.getElementById('manual-copy-section');
-const manualCopyArea = document.getElementById('manual-copy');
+const rawStatusArea = document.getElementById('status');
+const rawCountArea = document.getElementById('count');
+const rawManualCopySection = document.getElementById('manual-copy-section');
+const rawManualCopyArea = document.getElementById('manual-copy');
 
-if (!(statusArea instanceof HTMLTextAreaElement)) {
+if (!(rawStatusArea instanceof HTMLTextAreaElement)) {
   throw new Error('Popup status area is missing.');
 }
 
-if (!(countArea instanceof HTMLElement)) {
+if (!(rawCountArea instanceof HTMLElement)) {
   throw new Error('Popup count area is missing.');
 }
 
-if (!(manualCopySection instanceof HTMLElement)) {
+if (!(rawManualCopySection instanceof HTMLElement)) {
   throw new Error('Popup manual copy section is missing.');
 }
 
-if (!(manualCopyArea instanceof HTMLTextAreaElement)) {
+if (!(rawManualCopyArea instanceof HTMLTextAreaElement)) {
   throw new Error('Popup manual copy area is missing.');
 }
+
+const statusArea = rawStatusArea;
+const countArea = rawCountArea;
+const manualCopySection = rawManualCopySection;
+const manualCopyArea = rawManualCopyArea;
 
 function getErrorMessage(errorCode: CopyErrorCode): string {
   switch (errorCode) {
