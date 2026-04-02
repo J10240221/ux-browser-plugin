@@ -11,13 +11,16 @@ export default defineConfig({
     timeout: 5000
   },
   use: {
+    browserName: 'chromium',
+    headless: false,
     trace: 'on-first-retry'
   },
   projects: [
     {
       name: 'e2e',
-      // Extension-specific persistent context setup lives in the fixture helper
-      // and should be consumed explicitly by Task 8 tests.
+      // Extension tests must launch their persistent Chromium context via
+      // launchExtensionContext() from the fixture helper instead of Playwright's
+      // default per-test browser context.
       testMatch: /.*\.(spec|test)\.ts$/
     }
   ]

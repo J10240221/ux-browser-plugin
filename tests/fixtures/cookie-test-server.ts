@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import type { BrowserContext, Chromium, Page } from '@playwright/test';
 
 const FIXTURE_COOKIE_PAIRS = [
   ['sessionId', 'fixture-session-123'],
@@ -35,6 +36,13 @@ export type PersistentChromiumContextFixture = {
   userDataDir: string;
   args: string[];
   permissions: string[];
+};
+
+export type ExtensionContextFixture = {
+  assertionOrigin: string;
+  assertionPage: Page;
+  context: BrowserContext;
+  userDataDir: string;
 };
 
 export function getCookieFixtureOrigin(): string {
@@ -75,9 +83,6 @@ export function getPersistentChromiumContextFixture(
   userDataDir = process.env[E2E_EXTENSION_USER_DATA_DIR_ENV] ??
     resolve(tmpdir(), 'ux-browser-plugin-helper-e2e-missing-user-data-dir')
 ): PersistentChromiumContextFixture {
-  // Grant clipboard permissions up front so later E2E tests can reliably read
-  // from an assertion page after the extension writes to the system clipboard.
-  // Task 8 should apply these via browserContext.grantPermissions().
   const permissions = getClipboardPermissions();
 
   return {
@@ -87,6 +92,44 @@ export function getPersistentChromiumContextFixture(
     args: getExtensionLaunchArgs(),
     permissions
   };
+}
+
+export async function launchExtensionContext(
+  chromium: Chromium,
+  {
+    assertionOrigin = getCookieFixtureOrigin(),
+    userDataDir = process.env[E2E_EXTENSION_USER_DATA_DIR_ENV] ??
+      resolve(tmpdir(), 'ux-browser-plugin-helper-e2e-missing-user-data-dir')
+  }: {
+    assertionOrigin?: string;
+    userDataDir?: string;
+  } = {}
+): Promise<ExtensionContextFixture> {
+  const fixture = getPersistentChromiumContextFixture(userDataDir);
+  const context = await chromium.launchPersistentContext(fixture.userDataDir, {
+    channel: fixture.channel,
+    headless: fixture.headless,
+    args: fixture.args
+  });
+
+  try {
+    await context.grantPermissions(fixture.permissions, {
+      origin: assertionOrigin
+    });
+
+    const assertionPage = await context.newPage();
+    await assertionPage.goto(assertionOrigin, { waitUntil: 'domcontentloaded' });
+
+    return {
+      assertionOrigin,
+      assertionPage,
+      context,
+      userDataDir: fixture.userDataDir
+    };
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
 }
 
 function sendHtml(
