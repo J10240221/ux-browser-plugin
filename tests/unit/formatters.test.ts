@@ -22,6 +22,7 @@ describe('COPY_ERROR_CODES', () => {
     expect(COPY_ERROR_CODES).toEqual({
       UnsupportedPage: 'unsupported-page',
       MissingTabUrl: 'missing-tab-url',
+      ActiveTabQueryFailed: 'active-tab-query-failed',
       NoCookies: 'no-cookies',
       CookieReadFailed: 'cookie-read-failed',
       ClipboardWriteFailed: 'clipboard-write-failed'
