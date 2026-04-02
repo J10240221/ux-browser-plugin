@@ -98,14 +98,14 @@ export async function launchExtensionContext(
   chromium: Chromium,
   {
     assertionOrigin = getCookieFixtureOrigin(),
-    userDataDir = process.env[E2E_EXTENSION_USER_DATA_DIR_ENV] ??
-      resolve(tmpdir(), 'ux-browser-plugin-helper-e2e-missing-user-data-dir')
+    userDataDir
   }: {
     assertionOrigin?: string;
     userDataDir?: string;
   } = {}
 ): Promise<ExtensionContextFixture> {
-  const fixture = getPersistentChromiumContextFixture(userDataDir);
+  const resolvedUserDataDir = userDataDir ?? await createExtensionUserDataDir();
+  const fixture = getPersistentChromiumContextFixture(resolvedUserDataDir);
   const context = await chromium.launchPersistentContext(fixture.userDataDir, {
     channel: fixture.channel,
     headless: fixture.headless,
@@ -311,6 +311,10 @@ async function runCommand(command: string, args: string[]): Promise<void> {
 }
 
 async function buildExtensionForE2E(): Promise<string> {
+  if (process.env[E2E_EXTENSION_DIST_ENV]) {
+    return await ensureExtensionDistExists();
+  }
+
   const pnpmCommand = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
   await runCommand(pnpmCommand, ['build']);
   return await ensureExtensionDistExists();
