@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "UX Browser Plugin Helper",
+  "version": "0.0.0",
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "permissions": ["cookies", "activeTab"],
+  "host_permissions": ["<all_urls>"]
+}

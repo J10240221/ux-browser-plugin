@@ -1,12 +1,29 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
+const manifestPath = resolve(rootDir, 'src/manifest.json');
+
+function extensionManifestPlugin() {
+  return {
+    name: 'extension-manifest',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'manifest.json',
+        source: readFileSync(manifestPath, 'utf8')
+      });
+    }
+  };
+}
 
 export default defineConfig({
   appType: 'custom',
   base: './',
+  plugins: [extensionManifestPlugin()],
   publicDir: false,
   build: {
     outDir: 'dist',
