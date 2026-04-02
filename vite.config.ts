@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 const rootDir = dirname(fileURLToPath(import.meta.url));
 const manifestPath = resolve(rootDir, 'src/manifest.json');
 
+// Version 1 intentionally accepts Chrome's default extension icon instead of bundling a placeholder asset.
 function extensionManifestPlugin() {
   return {
     name: 'extension-manifest',
