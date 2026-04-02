@@ -1,14 +1,21 @@
 import { COPY_ERROR_CODES, type CopyErrorCode } from './errors';
 import { formatAsCookieHeader, type CookieLike } from './formatters';
+import { getActiveTab as getActiveTabFromChrome } from '../adapters/tabs';
+import { getCookiesForUrl as getCookiesForUrlFromChrome } from '../adapters/cookies';
+import { writeClipboardText as writeClipboardTextToClipboard } from '../adapters/clipboard';
 
-export type CopyCurrentTabCookiesTab = {
-  url?: string | null;
-};
+export type CopyCurrentTabCookiesTab = Awaited<ReturnType<typeof getActiveTabFromChrome>>;
 
 export type CopyCurrentTabCookiesDependencies = {
   getActiveTab: () => Promise<CopyCurrentTabCookiesTab | null | undefined> | CopyCurrentTabCookiesTab | null | undefined;
   getCookiesForUrl: (url: string) => Promise<CookieLike[]> | CookieLike[];
   writeClipboardText: (text: string) => Promise<void> | void;
+};
+
+const defaultCopyCurrentTabCookiesDependencies: CopyCurrentTabCookiesDependencies = {
+  getActiveTab: getActiveTabFromChrome,
+  getCookiesForUrl: getCookiesForUrlFromChrome,
+  writeClipboardText: writeClipboardTextToClipboard
 };
 
 export type CopyCurrentTabCookiesSuccessResult = {
@@ -99,4 +106,8 @@ export async function copyCurrentTabCookies(
       errorCode: COPY_ERROR_CODES.CookieReadFailed
     };
   }
+}
+
+export async function copyCurrentTabCookiesUsingDefaultAdapters(): Promise<CopyCurrentTabCookiesResult> {
+  return await copyCurrentTabCookies(defaultCopyCurrentTabCookiesDependencies);
 }
