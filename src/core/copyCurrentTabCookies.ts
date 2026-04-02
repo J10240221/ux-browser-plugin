@@ -56,54 +56,65 @@ function isWebUrl(url: string): boolean {
 export async function copyCurrentTabCookies(
   dependencies: CopyCurrentTabCookiesDependencies
 ): Promise<CopyCurrentTabCookiesResult> {
+  let tab: CopyCurrentTabCookiesTab | null | undefined;
+
   try {
-    const tab = await dependencies.getActiveTab();
+    tab = await dependencies.getActiveTab();
+  } catch {
+    return {
+      status: 'error',
+      errorCode: COPY_ERROR_CODES.ActiveTabQueryFailed
+    };
+  }
 
-    if (!tab?.url) {
-      return {
-        status: 'error',
-        errorCode: COPY_ERROR_CODES.MissingTabUrl
-      };
-    }
+  if (!tab?.url) {
+    return {
+      status: 'error',
+      errorCode: COPY_ERROR_CODES.MissingTabUrl
+    };
+  }
 
-    if (!isWebUrl(tab.url)) {
-      return {
-        status: 'error',
-        errorCode: COPY_ERROR_CODES.UnsupportedPage
-      };
-    }
+  if (!isWebUrl(tab.url)) {
+    return {
+      status: 'error',
+      errorCode: COPY_ERROR_CODES.UnsupportedPage
+    };
+  }
 
-    const cookies = await dependencies.getCookiesForUrl(tab.url);
+  let cookies: CookieLike[];
 
-    if (cookies.length === 0) {
-      return {
-        status: 'error',
-        errorCode: COPY_ERROR_CODES.NoCookies
-      };
-    }
-
-    const text = formatAsCookieHeader(cookies);
-    const count = cookies.length;
-
-    try {
-      await dependencies.writeClipboardText(text);
-      return {
-        status: 'success',
-        text,
-        count
-      };
-    } catch {
-      return {
-        status: 'clipboard-failed',
-        errorCode: COPY_ERROR_CODES.ClipboardWriteFailed,
-        text,
-        count
-      };
-    }
+  try {
+    cookies = await dependencies.getCookiesForUrl(tab.url);
   } catch {
     return {
       status: 'error',
       errorCode: COPY_ERROR_CODES.CookieReadFailed
+    };
+  }
+
+  if (cookies.length === 0) {
+    return {
+      status: 'error',
+      errorCode: COPY_ERROR_CODES.NoCookies
+    };
+  }
+
+  const text = formatAsCookieHeader(cookies);
+  const count = cookies.length;
+
+  try {
+    await dependencies.writeClipboardText(text);
+    return {
+      status: 'success',
+      text,
+      count
+    };
+  } catch {
+    return {
+      status: 'clipboard-failed',
+      errorCode: COPY_ERROR_CODES.ClipboardWriteFailed,
+      text,
+      count
     };
   }
 }
@@ -111,3 +122,5 @@ export async function copyCurrentTabCookies(
 export async function copyCurrentTabCookiesUsingDefaultAdapters(): Promise<CopyCurrentTabCookiesResult> {
   return await copyCurrentTabCookies(defaultCopyCurrentTabCookiesDependencies);
 }
+
+export default copyCurrentTabCookiesUsingDefaultAdapters;

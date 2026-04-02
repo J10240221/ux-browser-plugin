@@ -151,4 +151,28 @@ describe('copyCurrentTabCookies', () => {
     expect(result).not.toHaveProperty('text');
     expect(result).not.toHaveProperty('count');
   });
+
+  it('returns an active-tab-query-failed error when the tab query rejects', async () => {
+    const getActiveTab = vi
+      .fn()
+      .mockRejectedValue(new Error('tabs query failed'));
+    const getCookiesForUrl = vi.fn();
+    const writeClipboardText = vi.fn();
+
+    const result = await copyCurrentTabCookies({
+      getActiveTab,
+      getCookiesForUrl,
+      writeClipboardText
+    });
+
+    expect(getActiveTab).toHaveBeenCalledTimes(1);
+    expect(getCookiesForUrl).not.toHaveBeenCalled();
+    expect(writeClipboardText).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      status: 'error',
+      errorCode: COPY_ERROR_CODES.ActiveTabQueryFailed
+    });
+    expect(result).not.toHaveProperty('text');
+    expect(result).not.toHaveProperty('count');
+  });
 });
