@@ -6,6 +6,7 @@ export type CopyCurrentTabCookiesTab = {
 };
 
 export type CopyCurrentTabCookiesDependencies = {
+  getActiveTab: () => Promise<CopyCurrentTabCookiesTab | null | undefined> | CopyCurrentTabCookiesTab | null | undefined;
   getCookiesForUrl: (url: string) => Promise<CookieLike[]> | CookieLike[];
   writeClipboardText: (text: string) => Promise<void> | void;
 };
@@ -18,7 +19,10 @@ export type CopyCurrentTabCookiesSuccessResult = {
 
 export type CopyCurrentTabCookiesErrorResult = {
   status: 'error';
-  errorCode: CopyErrorCode;
+  errorCode: Exclude<
+    CopyErrorCode,
+    typeof COPY_ERROR_CODES.ClipboardWriteFailed
+  >;
 };
 
 export type CopyCurrentTabCookiesClipboardFailureResult = {
@@ -43,11 +47,12 @@ function isWebUrl(url: string): boolean {
 }
 
 export async function copyCurrentTabCookies(
-  tab: CopyCurrentTabCookiesTab,
   dependencies: CopyCurrentTabCookiesDependencies
 ): Promise<CopyCurrentTabCookiesResult> {
   try {
-    if (!tab.url) {
+    const tab = await dependencies.getActiveTab();
+
+    if (!tab?.url) {
       return {
         status: 'error',
         errorCode: COPY_ERROR_CODES.MissingTabUrl
