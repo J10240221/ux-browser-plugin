@@ -1,8 +1,4 @@
 import { defineConfig } from '@playwright/test';
-import {
-  getClipboardPermissions,
-  getExtensionLaunchArgs
-} from './tests/fixtures/cookie-test-server';
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -15,21 +11,13 @@ export default defineConfig({
     timeout: 5000
   },
   use: {
-    trace: 'on-first-retry',
-    headless: false,
-    channel: 'chromium',
-    permissions: getClipboardPermissions(),
-    launchOptions: {
-      args: getExtensionLaunchArgs()
-    }
+    trace: 'on-first-retry'
   },
   projects: [
     {
       name: 'e2e',
-      // Extension E2E should use chromium.launchPersistentContext() with the
-      // baseline exported from tests/fixtures/cookie-test-server.ts so the
-      // unpacked dist/ extension loads via --disable-extensions-except and
-      // --load-extension in a headful browser.
+      // Extension-specific persistent context setup lives in the fixture helper
+      // and should be consumed explicitly by Task 8 tests.
       testMatch: /.*\.(spec|test)\.ts$/
     }
   ]

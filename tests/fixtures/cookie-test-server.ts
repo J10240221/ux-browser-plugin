@@ -29,6 +29,14 @@ export type CookieFixtureServer = {
   close: () => Promise<void>;
 };
 
+export type PersistentChromiumContextFixture = {
+  channel: 'chromium';
+  headless: false;
+  userDataDir: string;
+  args: string[];
+  permissions: string[];
+};
+
 export function getCookieFixtureOrigin(): string {
   return process.env[E2E_SERVER_ORIGIN_ENV] ?? 'http://127.0.0.1:0';
 }
@@ -63,16 +71,21 @@ export function getClipboardPermissions(): string[] {
   return [...CLIPBOARD_PERMISSIONS];
 }
 
-export function getPersistentChromiumContextBaseline() {
-  const userDataDir =
-    process.env[E2E_EXTENSION_USER_DATA_DIR_ENV] ?? resolve(tmpdir(), 'ux-browser-plugin-helper-e2e-missing-user-data-dir');
+export function getPersistentChromiumContextFixture(
+  userDataDir = process.env[E2E_EXTENSION_USER_DATA_DIR_ENV] ??
+    resolve(tmpdir(), 'ux-browser-plugin-helper-e2e-missing-user-data-dir')
+): PersistentChromiumContextFixture {
+  // Grant clipboard permissions up front so later E2E tests can reliably read
+  // from an assertion page after the extension writes to the system clipboard.
+  // Task 8 should apply these via browserContext.grantPermissions().
+  const permissions = getClipboardPermissions();
 
   return {
     channel: 'chromium' as const,
     headless: false as const,
     userDataDir,
-    launchArgs: getExtensionLaunchArgs(),
-    clipboardPermissions: getClipboardPermissions()
+    args: getExtensionLaunchArgs(),
+    permissions
   };
 }
 
@@ -261,15 +274,35 @@ async function buildExtensionForE2E(): Promise<string> {
 }
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
-  const distDir = await buildExtensionForE2E();
-  const userDataDir = await createExtensionUserDataDir();
-  const fixtureServer = await startCookieFixtureServer();
+  let userDataDir: string | undefined;
+  let fixtureServer: CookieFixtureServer | undefined;
 
-  process.env[E2E_EXTENSION_DIST_ENV] = distDir;
-  process.env[E2E_EXTENSION_USER_DATA_DIR_ENV] = userDataDir;
+  try {
+    const distDir = await buildExtensionForE2E();
+    userDataDir = await createExtensionUserDataDir();
+    fixtureServer = await startCookieFixtureServer();
 
-  return async () => {
-    await fixtureServer.close();
-    await rm(userDataDir, { recursive: true, force: true });
-  };
+    process.env[E2E_EXTENSION_DIST_ENV] = distDir;
+    process.env[E2E_EXTENSION_USER_DATA_DIR_ENV] = userDataDir;
+
+    return async () => {
+      if (fixtureServer) {
+        await fixtureServer.close();
+      }
+
+      if (userDataDir) {
+        await rm(userDataDir, { recursive: true, force: true });
+      }
+    };
+  } catch (error) {
+    if (fixtureServer) {
+      await fixtureServer.close();
+    }
+
+    if (userDataDir) {
+      await rm(userDataDir, { recursive: true, force: true });
+    }
+
+    throw error;
+  }
 }
