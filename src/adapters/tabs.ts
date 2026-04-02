@@ -2,7 +2,8 @@ export type ActiveTab = {
   url?: string | null;
 };
 
-export async function getActiveTab(): Promise<ActiveTab | null> {
+// Returns the current window's active tab, or null when no tab is available.
+export async function getCurrentWindowActiveTab(): Promise<ActiveTab | null> {
   return await new Promise((resolve, reject) => {
     chrome.tabs.query(
       {

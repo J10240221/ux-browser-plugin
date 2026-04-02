@@ -1,10 +1,12 @@
 import { COPY_ERROR_CODES, type CopyErrorCode } from './errors';
 import { formatAsCookieHeader, type CookieLike } from './formatters';
-import { getActiveTab as getActiveTabFromChrome } from '../adapters/tabs';
+import { getCurrentWindowActiveTab as getCurrentWindowActiveTabFromChrome } from '../adapters/tabs';
 import { getCookiesForUrl as getCookiesForUrlFromChrome } from '../adapters/cookies';
-import { writeClipboardText as writeClipboardTextToClipboard } from '../adapters/clipboard';
+import { writeTextToClipboard as writeTextToClipboardFromClipboard } from '../adapters/clipboard';
 
-export type CopyCurrentTabCookiesTab = Awaited<ReturnType<typeof getActiveTabFromChrome>>;
+export type CopyCurrentTabCookiesTab = Awaited<
+  ReturnType<typeof getCurrentWindowActiveTabFromChrome>
+>;
 
 export type CopyCurrentTabCookiesDependencies = {
   getActiveTab: () => Promise<CopyCurrentTabCookiesTab | null | undefined> | CopyCurrentTabCookiesTab | null | undefined;
@@ -13,9 +15,9 @@ export type CopyCurrentTabCookiesDependencies = {
 };
 
 const defaultCopyCurrentTabCookiesDependencies: CopyCurrentTabCookiesDependencies = {
-  getActiveTab: getActiveTabFromChrome,
+  getActiveTab: getCurrentWindowActiveTabFromChrome,
   getCookiesForUrl: getCookiesForUrlFromChrome,
-  writeClipboardText: writeClipboardTextToClipboard
+  writeClipboardText: writeTextToClipboardFromClipboard
 };
 
 export type CopyCurrentTabCookiesSuccessResult = {

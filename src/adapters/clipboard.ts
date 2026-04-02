@@ -1,3 +1,4 @@
-export async function writeClipboardText(text: string): Promise<void> {
+// Writes plain text to the system clipboard and resolves when the write completes.
+export async function writeTextToClipboard(text: string): Promise<void> {
   await navigator.clipboard.writeText(text);
 }
