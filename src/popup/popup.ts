@@ -29,7 +29,7 @@ if (!(manualCopyArea instanceof HTMLTextAreaElement)) {
 function getErrorMessage(errorCode: CopyErrorCode): string {
   switch (errorCode) {
     case COPY_ERROR_CODES.UnsupportedPage:
-      return '当前页面不支持复制 Cookie';
+      return '当前页面不支持读取 Cookie';
     case COPY_ERROR_CODES.MissingTabUrl:
       return '未获取到当前标签页 URL';
     case COPY_ERROR_CODES.ActiveTabQueryFailed:
@@ -74,7 +74,7 @@ function renderResult(result: CopyCurrentTabCookiesResult): void {
   }
 
   if (result.status === 'clipboard-failed') {
-    setStatus(`已生成 ${result.count} 个 Cookie，但写入剪贴板失败，请手动复制。\n${sensitiveHint}`);
+    setStatus(`读取成功，但复制失败。已生成 ${result.count} 个 Cookie，请手动复制。\n${sensitiveHint}`);
     setCount(result.count);
     showManualCopy(result.text);
     return;
