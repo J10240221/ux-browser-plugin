@@ -121,7 +121,7 @@ export async function copyCurrentTabCookies(
   }
 }
 
-export async function copyCurrentTabCookiesUsingDefaultAdapters(): Promise<CopyCurrentTabCookiesResult> {
+async function copyCurrentTabCookiesUsingDefaultAdapters(): Promise<CopyCurrentTabCookiesResult> {
   return await copyCurrentTabCookies(defaultCopyCurrentTabCookiesDependencies);
 }
 
