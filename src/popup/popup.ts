@@ -74,7 +74,7 @@ function renderResult(result: CopyCurrentTabCookiesResult): void {
   if (result.status === 'success') {
     setStatus(`已复制 ${result.count} 个 Cookie。\n${sensitiveHint}`);
     setCount(result.count);
-    hideManualCopy();
+    showManualCopy(result.text);
     return;
   }
 
