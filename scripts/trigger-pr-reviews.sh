@@ -39,6 +39,9 @@ fi
 
 post_comment() {
   local body="$1"
+  local payload
+
+  payload="$(python3 -c 'import json, sys; print(json.dumps({"body": sys.argv[1]}))' "$body")"
 
   curl --noproxy '*' \
     -sS \
@@ -47,7 +50,7 @@ post_comment() {
     -H 'Accept: application/vnd.github+json' \
     -H 'X-GitHub-Api-Version: 2022-11-28' \
     "https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/issues/${PR_NUMBER}/comments" \
-    -d "$(printf '{"body":"%s"}' "$body")"
+    -d "$payload"
 }
 
 if [[ "$TARGET" == "gemini" || "$TARGET" == "all" ]]; then

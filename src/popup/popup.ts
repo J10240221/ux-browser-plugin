@@ -64,6 +64,8 @@ function hideManualCopy(): void {
 function showManualCopy(text: string): void {
   manualCopyArea.value = text;
   manualCopySection.hidden = false;
+  manualCopyArea.focus();
+  manualCopyArea.select();
   manualCopyArea.selectionStart = 0;
   manualCopyArea.selectionEnd = text.length;
 }
@@ -74,7 +76,7 @@ function renderResult(result: CopyCurrentTabCookiesResult): void {
   if (result.status === 'success') {
     setStatus(`已复制 ${result.count} 个 Cookie。\n${sensitiveHint}`);
     setCount(result.count);
-    showManualCopy(result.text);
+    hideManualCopy();
     return;
   }
 

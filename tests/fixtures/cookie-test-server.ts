@@ -32,11 +32,11 @@ export type CookieFixtureServer = {
 };
 
 export type PersistentChromiumContextFixture = {
-  channel: 'chromium';
-  executablePath?: string;
   headless: false;
   userDataDir: string;
   args: string[];
+  env: NodeJS.ProcessEnv;
+  executablePath: string;
   permissions: string[];
 };
 
@@ -72,6 +72,7 @@ export async function createExtensionUserDataDir(): Promise<string> {
 
 export function getExtensionLaunchArgs(distDir = getExtensionDistDir()): string[] {
   return [
+    '--disable-crashpad-for-testing',
     `--disable-extensions-except=${distDir}`,
     `--load-extension=${distDir}`
   ];
@@ -79,6 +80,36 @@ export function getExtensionLaunchArgs(distDir = getExtensionDistDir()): string[
 
 export function getClipboardPermissions(): string[] {
   return [...CLIPBOARD_PERMISSIONS];
+}
+
+const CHROMIUM_EXECUTABLE_NAMES = new Set([
+  'Google Chrome for Testing',
+  'chrome',
+  'chrome.exe'
+]);
+
+async function findChromiumExecutable(searchRoot: string): Promise<string | null> {
+  const entries = await readdir(searchRoot, { withFileTypes: true });
+
+  for (const entry of entries) {
+    const entryPath = resolve(searchRoot, entry.name);
+
+    if (entry.isDirectory()) {
+      const nestedMatch = await findChromiumExecutable(entryPath);
+      if (nestedMatch) {
+        return nestedMatch;
+      }
+      continue;
+    }
+
+    if (!entry.isFile() || !CHROMIUM_EXECUTABLE_NAMES.has(entry.name)) {
+      continue;
+    }
+
+    return entryPath;
+  }
+
+  return null;
 }
 
 async function resolveAvailableChromiumExecutablePath(): Promise<string> {
@@ -115,15 +146,13 @@ async function resolveAvailableChromiumExecutablePath(): Promise<string> {
       .sort((left, right) => right.version - left.version);
 
     for (const entry of chromiumEntries) {
-      const executablePath = resolve(
-        browsersCacheDir,
-        entry.entryName,
-        'chrome-mac-arm64',
-        'Google Chrome for Testing.app',
-        'Contents',
-        'MacOS',
-        'Google Chrome for Testing'
+      const executablePath = await findChromiumExecutable(
+        resolve(browsersCacheDir, entry.entryName)
       );
+
+      if (!executablePath) {
+        continue;
+      }
 
       try {
         await stat(executablePath);
@@ -145,11 +174,16 @@ export async function getPersistentChromiumContextFixture(
   const executablePath = await resolveAvailableChromiumExecutablePath();
 
   return {
-    channel: 'chromium' as const,
-    executablePath,
     headless: false as const,
     userDataDir,
     args: getExtensionLaunchArgs(),
+    env: {
+      ...process.env,
+      HOME: userDataDir,
+      XDG_CONFIG_HOME: userDataDir,
+      XDG_CACHE_HOME: userDataDir
+    },
+    executablePath,
     permissions
   };
 }
@@ -167,10 +201,10 @@ export async function launchExtensionContext(
   const resolvedUserDataDir = userDataDir ?? await createExtensionUserDataDir();
   const fixture = await getPersistentChromiumContextFixture(resolvedUserDataDir);
   const context = await chromium.launchPersistentContext(fixture.userDataDir, {
-    channel: fixture.channel,
-    executablePath: fixture.executablePath,
     headless: fixture.headless,
-    args: fixture.args
+    args: fixture.args,
+    env: fixture.env,
+    executablePath: fixture.executablePath
   });
 
   try {

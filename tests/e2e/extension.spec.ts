@@ -179,9 +179,9 @@ test.describe('extension popup e2e', () => {
         /已复制 3 个 Cookie/
       );
       await expect(popupPage.locator('#count')).toHaveText('3');
-      await expect(popupPage.locator('#manual-copy-section')).toBeVisible();
-      await expect(popupPage.locator('#manual-copy')).toHaveValue(
-        COOKIE_HEADER_TEXT
+      await expect(popupPage.locator('#manual-copy-section')).toHaveAttribute(
+        'hidden',
+        ''
       );
 
       await expect.poll(async () => await readClipboard(runtime.assertionPage)).toBe(
@@ -257,6 +257,27 @@ test.describe('extension popup e2e', () => {
       await expect(popupPage.locator('#manual-copy')).toHaveValue(
         COOKIE_HEADER_TEXT
       );
+      await expect
+        .poll(async () => {
+          return await popupPage.locator('#manual-copy').evaluate((element) => {
+            if (!(element instanceof HTMLTextAreaElement)) {
+              return null;
+            }
+
+            return {
+              activeElementId: element.ownerDocument.activeElement?.id ?? null,
+              selectionEnd: element.selectionEnd,
+              selectionStart: element.selectionStart,
+              valueLength: element.value.length
+            };
+          });
+        })
+        .toEqual({
+          activeElementId: 'manual-copy',
+          selectionEnd: COOKIE_HEADER_TEXT.length,
+          selectionStart: 0,
+          valueLength: COOKIE_HEADER_TEXT.length
+        });
     } finally {
       await disposeRuntime(runtime);
     }
