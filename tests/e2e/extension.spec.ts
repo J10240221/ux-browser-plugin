@@ -225,7 +225,7 @@ test.describe('extension popup e2e', () => {
       );
 
       await expect(popupPage.locator('#status')).toHaveValue(
-        /未获取到当前标签页 URL/
+        /当前页面不支持读取 Cookie/
       );
       await expect(popupPage.locator('#count')).toHaveText('—');
       await expect(popupPage.locator('#manual-copy-section')).toHaveAttribute(
